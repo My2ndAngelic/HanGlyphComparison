@@ -3,24 +3,24 @@ const loadedFonts = new Set(['sans']);
 const BASE = 'https://fonts.googleapis.com/css2';
 const WEIGHTS = 'wght@400;700';
 
-export function buildFontUrl(preset) {
-  const families = [...new Set(Object.values(preset.fonts))]
+export function buildFontUrl(tab) {
+  const families = [...new Set(Object.values(tab.fonts))]
     .map(name => `family=${name.replace(/ /g, '+')}:${WEIGHTS}`)
     .join('&');
   return `${BASE}?${families}&display=swap`;
 }
 
-export function loadFont(presetKey, preset) {
+export function loadFont(tabKey, tab) {
   return new Promise((resolve) => {
-    if (loadedFonts.has(presetKey)) {
+    if (loadedFonts.has(tabKey)) {
       resolve();
       return;
     }
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = buildFontUrl(preset);
+    link.href = buildFontUrl(tab);
     link.onload = () => {
-      loadedFonts.add(presetKey);
+      loadedFonts.add(tabKey);
       resolve();
     };
     link.onerror = () => resolve();

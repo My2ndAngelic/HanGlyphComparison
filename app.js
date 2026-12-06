@@ -1,4 +1,4 @@
-import { PRESETS } from './presets/index.js';
+import { TABS, DEFAULT_TAB } from './tabs.js';
 import { REGIONS } from './regions.js';
 import { loadFont } from './fonts.js';
 import { buildCustomColumns, setupCustomEvents, customState } from './custom-tab.js';
@@ -8,7 +8,7 @@ const input = document.getElementById('glyph-input');
 const copyBtn = document.getElementById('copy-btn');
 const themeToggle = document.getElementById('theme-toggle');
 const sizeInput = document.getElementById('size-input');
-const presetBar = document.getElementById('preset-bar');
+const tabBar = document.getElementById('tab-bar');
 
 function applyTheme(light) {
   document.body.classList.toggle('light', light);
@@ -24,13 +24,15 @@ themeToggle.addEventListener('click', () => {
   applyTheme(!document.body.classList.contains('light'));
 });
 
-let activePreset = 'sans';
+let activeTab = DEFAULT_TAB;
 
 function syncState() {
   const text = input.value;
   const params = new URLSearchParams();
-  params.set('p', activePreset);
-  if (activePreset === 'custom') {
+  params.set('p', activeTab);
+  const size = parseInt(sizeInput.value, 10) || 24;
+  params.set('s', String(size));
+  if (activeTab === 'custom') {
     params.set('f', customState.fonts.join('|'));
   }
   let url = location.pathname;
@@ -54,6 +56,16 @@ function readState() {
   if (fontsStr) {
     customState.fonts = fontsStr.split('|');
     localStorage.setItem('customFonts', JSON.stringify(customState.fonts));
+  }
+  const sizeStr = params.get('s');
+  if (sizeStr) {
+    const parsed = parseInt(sizeStr, 10);
+    if (!Number.isNaN(parsed)) {
+      const clamped = Math.min(200, Math.max(8, parsed));
+      sizeInput.value = clamped;
+      applySize(clamped);
+      localStorage.setItem('size', String(clamped));
+    }
   }
   return params.get('p') || null;
 }
@@ -101,23 +113,23 @@ function buildRegionColumns() {
       </div>
     `);
   });
-  const preset = PRESETS[activePreset];
+  const tab = TABS[activeTab];
   grid.querySelectorAll('.column').forEach(col => {
     const region = col.dataset.region;
-    const fontName = preset.fonts[region];
+    const fontName = tab.fonts[region];
     col.style.fontFamily = cssFamily(fontName);
     col.querySelector('.font-name').textContent = fontName;
   });
 }
 
-function applyPreset(presetKey) {
-  activePreset = presetKey;
+function applyTab(tabKey) {
+  activeTab = tabKey;
 
-  document.querySelectorAll('.preset-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.preset === presetKey);
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tabKey);
   });
 
-  if (presetKey === 'custom') {
+  if (tabKey === 'custom') {
     buildCustomColumns(grid);
   } else {
     buildRegionColumns();
@@ -139,20 +151,20 @@ function render() {
   });
 }
 
-Object.keys(PRESETS).forEach(key => {
+Object.keys(TABS).forEach(key => {
   const btn = document.createElement('button');
-  btn.className = 'preset-btn' + (key === activePreset ? ' active' : '');
-  btn.dataset.preset = key;
-  btn.textContent = PRESETS[key].label;
+  btn.className = 'tab-btn' + (key === activeTab ? ' active' : '');
+  btn.dataset.tab = key;
+  btn.textContent = TABS[key].label;
   btn.addEventListener('click', async () => {
     btn.disabled = true;
     if (key !== 'custom') {
-      await loadFont(key, PRESETS[key]);
+      await loadFont(key, TABS[key]);
     }
     btn.disabled = false;
-    applyPreset(key);
+    applyTab(key);
   });
-  presetBar.appendChild(btn);
+  tabBar.appendChild(btn);
 });
 
 input.addEventListener('input', () => {
@@ -164,20 +176,21 @@ sizeInput.addEventListener('input', () => {
   const v = parseInt(sizeInput.value) || 24;
   applySize(v);
   localStorage.setItem('size', v);
+  syncState();
 });
 
 const DEFAULT_CHARS = '直骨神平';
 
 async function init() {
-  const presetKey = readState();
+  const tabKey = readState();
   readHash() || (input.value = DEFAULT_CHARS);
-  if (presetKey && presetKey !== 'sans') {
-    if (presetKey !== 'custom') {
-      await loadFont(presetKey, PRESETS[presetKey]);
+  if (tabKey && tabKey !== DEFAULT_TAB && TABS[tabKey]) {
+    if (tabKey !== 'custom') {
+      await loadFont(tabKey, TABS[tabKey]);
     }
-    applyPreset(presetKey);
+    applyTab(tabKey);
   } else {
-    applyPreset('sans');
+    applyTab(DEFAULT_TAB);
   }
 }
 
